@@ -62,14 +62,12 @@ class CancerGATE(tf.keras.Model):
         h_list = list()
         for i, feature in enumerate(features):
             h_list.append(self.embedding_layer_list[i](feature))
-
-        h_stacked = tf.stack(h_list, axis=1) 
-        
-        # Multi-head attention để trộn chéo các modality trước khi đưa vào GAT
+        h_stacked = tf.stack(h_list, axis=1) # (N, M, D)
         fusion_h = self.fusion_attention(h_stacked, h_stacked, training=training)
-        
-        # Flatten để đưa về kích thước (nodes, num_modalities * dim) cho lớp GAT tiếp theo
-        h = tf.reshape(fusion_h, (fusion_h.shape[0], -1))
+
+        # Residual/skip connection around fusion attention.
+        h_residual = h_stacked + fusion_h
+        h = tf.reshape(h_residual, (h_residual.shape[0], -1)) # (N, M*D)
         
         h = self.dropout(h, training=training)
 
@@ -81,6 +79,7 @@ class CancerGATE(tf.keras.Model):
             if i != self.num_layers - 1:
                 h = tf.reshape(h, (h.shape[0], -1))
         return h
+
     
     def decoding(self, embedding_ft, training=True):
         h = embedding_ft
